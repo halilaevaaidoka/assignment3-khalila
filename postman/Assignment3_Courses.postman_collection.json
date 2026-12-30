@@ -1,0 +1,787 @@
+{
+  "info": {
+    "name": "Assignment 3 - Courses API (Variant 6)",
+    "description": "Run in order with the Assignment 3 server on localhost:3000 and seeded courses_db. The collection creates and removes a temporary course. Reading uses the live Open Library API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "sampleCourseId",
+      "value": ""
+    },
+    {
+      "key": "courseId",
+      "value": ""
+    },
+    {
+      "key": "lessonId",
+      "value": ""
+    },
+    {
+      "key": "cascadeLessonId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 API info",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"API information\", () => { pm.expect(r).to.be.an(\"object\"); pm.expect(JSON.stringify(r).toLowerCase()).to.include(\"courses\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Get all courses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Course list\", () => { pm.expect(r.data).to.be.an(\"array\"); pm.expect(r.count).to.eql(r.data.length); pm.expect(r.data.length).to.be.at.least(5); });",
+              "const sample = r.data.find(c => c.title === \"Python Basics\");",
+              "pm.test(\"Python Basics seed exists\", () => pm.expect(sample).to.exist);",
+              "if (sample) pm.collectionVariables.set(\"sampleCourseId\", sample.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Get one course",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{sampleCourseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Course has lessons\", () => { pm.expect(r.data.id).to.eql(pm.collectionVariables.get(\"sampleCourseId\")); pm.expect(r.data.lessons).to.be.an(\"array\").and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Filter courses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses?level=BEGINNER"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Case-insensitive filter\", () => { pm.expect(r.data).to.be.an(\"array\").and.not.empty; pm.expect(r.data.every(c => c.level.toLowerCase() === \"beginner\")).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Open Library reading",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{sampleCourseId}}/reading"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Up to 5 books\", () => { pm.expect(r.data.books).to.be.an(\"array\").and.not.empty; pm.expect(r.data.books.length).to.be.at.most(5); r.data.books.forEach(b => { pm.expect(b).to.have.all.keys(\"title\",\"authors\",\"year\"); pm.expect(b.title).to.be.a(\"string\"); pm.expect(b.authors).to.be.an(\"array\"); }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Create course",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Course\",\n  \"instructor\": \"Test Instructor\",\n  \"level\": \"beginner\",\n  \"credits\": 3\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Created course and Location\", () => { pm.expect(r.data.title).to.eql(\"Postman Test Course\"); pm.expect(r.data.id).to.be.a(\"string\"); pm.expect(pm.response.headers.get(\"Location\")).to.include(r.data.id); });",
+              "pm.collectionVariables.set(\"courseId\",r.data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Replace course",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Replaced Course\",\n  \"instructor\": \"Updated Instructor\",\n  \"level\": \"intermediate\",\n  \"credits\": 4\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"All fields replaced\", () => { pm.expect(r.data.title).to.eql(\"Postman Replaced Course\"); pm.expect(r.data.credits).to.eql(4); pm.expect(r.data.level).to.eql(\"intermediate\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Update course",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"credits\": 5\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Partial update\", () => { pm.expect(r.data.credits).to.eql(5); pm.expect(r.data.title).to.eql(\"Postman Replaced Course\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 List empty lessons",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"No lessons yet\", () => pm.expect(r.data).to.be.an(\"array\").and.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Create lesson",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman Test Lesson\",\n  \"durationMin\": 45\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Created lesson\", () => { pm.expect(r.data.title).to.eql(\"Postman Test Lesson\"); pm.expect(r.data.durationMin).to.eql(45); pm.expect(r.data.courseId).to.eql(pm.collectionVariables.get(\"courseId\")); });",
+              "pm.collectionVariables.set(\"lessonId\",r.data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Get course with lessons",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Includes new lesson\", () => pm.expect(r.data.lessons.some(l => l.id === pm.collectionVariables.get(\"lessonId\"))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 List lessons",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Related lesson is present\", () => pm.expect(r.data.some(l => l.id === pm.collectionVariables.get(\"lessonId\"))).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Invalid JSON",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Course validation error",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"\",\n  \"instructor\": \"Test\",\n  \"level\": \"invalid\",\n  \"credits\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Lesson validation error",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Invalid lesson\",\n  \"durationMin\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 Course not found",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/00000000-0000-4000-8000-000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 Invalid UUID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/not-a-uuid"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 Missing parent list",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/00000000-0000-4000-8000-000000000000/lessons"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 Missing parent create",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses/00000000-0000-4000-8000-000000000000/lessons",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Missing parent\",\n  \"durationMin\": 30\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 Wrong lesson owner",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{sampleCourseId}}/lessons/{{lessonId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 Unsupported method",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 405\", () => pm.response.to.have.status(405));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });",
+              "pm.test(\"Allow header\", () => pm.expect(pm.response.headers.get(\"Allow\")).to.include(\"GET\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 Unknown path",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/unknown-path"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 Reading course not found",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/00000000-0000-4000-8000-000000000000/reading"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 Delete lesson",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons/{{lessonId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"Empty response body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 Verify lesson deletion",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Deleted lesson absent\", () => pm.expect(r.data.some(l => l.id === pm.collectionVariables.get(\"lessonId\"))).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 Create lesson for cascade",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Cascade Test\",\n  \"durationMin\": 25\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "const r = pm.response.json();",
+              "pm.test(\"Related lesson created\", () => pm.expect(r.data.title).to.eql(\"Cascade Test\"));",
+              "pm.collectionVariables.set(\"cascadeLessonId\",r.data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27 Delete course and cascade",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"Empty response body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28 Deleted course not found",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 Deleted parent lessons not found",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/courses/{{courseId}}/lessons"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Request ID header exists\", () => pm.expect(pm.response.headers.get(\"X-Request-Id\")).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"JSON error\", () => { const r=pm.response.json(); pm.expect(r.error).to.exist; });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
