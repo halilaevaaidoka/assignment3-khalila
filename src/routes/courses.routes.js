@@ -21,6 +21,11 @@ router.route('/')
   .head(denied('GET, POST'))
   .all(denied('GET, POST'));
 
+router.route('/:id/reading')
+  .get(require('../controllers/reading.controller').get)
+  .head(denied('GET'))
+  .all(denied('GET'));
+
 router.route('/:id')
   .get(controller.getById)
   .put(validate(), controller.replace)
@@ -30,3 +35,4 @@ router.route('/:id')
   .all(denied('GET, PUT, PATCH, DELETE'));
 
 module.exports = router;
+
